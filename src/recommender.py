@@ -1,6 +1,7 @@
 import csv
 from typing import List, Dict, Tuple, Optional
 from dataclasses import dataclass
+from src.rag_retriever import MusicRAGRetriever
 
 
 @dataclass
@@ -38,7 +39,7 @@ class Recommender:
 
     def explain_recommendation(self, user: UserProfile, song: Song) -> str:
         """Return a short text explanation for why a song was recommended."""
-        return "Explanation placeholder"
+        return f"Recommended {song.title} based on {user.favorite_mood} mood and {user.favorite_genre} preference."
 
 
 def load_songs(csv_path: str) -> List[Dict]:
@@ -100,14 +101,38 @@ def score_song(user_prefs: Dict, song: Dict) -> Tuple[float, List[str]]:
     return score, reasons
 
 
-def recommend_songs(user_prefs: Dict, songs: List[Dict], k: int = 5) -> List[Tuple[Dict, float, str]]:
-    """Score all songs against user preferences and return the top k matches."""
+def recommend_songs(
+    user_prefs: Dict,
+    songs: List[Dict],
+    k: int = 5,
+    retriever: Optional[MusicRAGRetriever] = None
+) -> List[Tuple[Dict, float, str]]:
+    """Score all songs using both audio features and RAG knowledge retrieval."""
+    query = user_prefs.get("query", "").strip()
+    rag_context: Dict[int, Tuple[float, str]] = {}
+
+    # Run RAG retrieval if a natural language query is provided
+    if query:
+        active_retriever = retriever or MusicRAGRetriever()
+        rag_context, is_valid = active_retriever.retrieve(query)
+
+        # Guardrail: Refuse off-topic queries safely if no audio preferences were provided
+        has_audio_prefs = any(k in user_prefs for k in ["genre", "mood", "energy", "valence", "acousticness"])
+        if not is_valid and not has_audio_prefs:
+            return []
+
     scored_songs = []
     for song in songs:
         score, reasons = score_song(user_prefs, song)
-        explanation = ", ".join(reasons) if reasons else "No strong matches"
+
+        # Blend RAG retrieved context into score and grounded explanation
+        if song["id"] in rag_context:
+            rag_score, retrieved_note = rag_context[song["id"]]
+            score += rag_score
+            reasons.append(f"RAG context match (+{rag_score:.2f}) -> \"{retrieved_note}\"")
+
+        explanation = " | ".join(reasons) if reasons else "No strong matches"
         scored_songs.append((song, score, explanation))
 
-    # Sort from highest score (item[1]) to lowest score and return the top k
     ranked_songs = sorted(scored_songs, key=lambda item: item[1], reverse=True)
     return ranked_songs[:k]

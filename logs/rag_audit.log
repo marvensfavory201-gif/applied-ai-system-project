@@ -1,0 +1,4 @@
+[2026-11-27 12:07:15] QUERY='reading books in a quiet library on a rainy afternoon' | STATUS=SUCCESS | MATCHES=[(4, 3.0), (12, 0.5), (18, 0.5)]
+[2026-11-27 12:07:16] QUERY='driving down empty highways at midnight under streetlights' | STATUS=SUCCESS | MATCHES=[(8, 3.0), (2, 0.43), (3, 0.43)]
+[2026-11-27 12:07:16] QUERY='lifting weights and high intensity cardio at the gym' | STATUS=SUCCESS | MATCHES=[(5, 3.0), (3, 0.5)]
+[2026-11-27 12:07:16] QUERY='how do I bake a chocolate cake from scratch' | STATUS=BLOCKED_NO_RELEVANT_MATCHES | MATCHES=[]
