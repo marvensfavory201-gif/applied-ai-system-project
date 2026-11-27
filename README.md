@@ -1,127 +1,122 @@
-# 🎵 Music Recommender Simulation
+# 🎵 Hybrid Audio & RAG Music Recommender
 
-## Project Summary
-
-This project is a simple music recommender that suggests songs from `songs.csv` based on a user's favorite style, mood, and energy level. It scores every song by how closely it matches what the listener likes, then picks the top results.
+An intelligent, context-aware music recommendation system that blends quantitative audio feature matching with **Retrieval-Augmented Generation (RAG)** to explain *why* each song fits a listener's mood, activity, or scenario.
 
 ---
 
-## How The System Works
+## 📌 Project Background & Evolution
 
-Real-world apps like Spotify recommend music by looking at both **what other people listen to** and **what the song actually sounds like**. Since this project does not have millions of users, my recommender focuses only on **what the song sounds like** using the attributes in `data/songs.csv`.
+This project is an evolution of my original Module 1–3 project, **`ai110-module3show-musicrecommendersimulation-starter`** (Music Recommender Simulation). The original system scored songs from a CSV dataset using rule-based audio attributes (`genre`, `mood`, `energy`, `valence`, and `acousticness`) and tested recommendations against standard and adversarial user profiles. 
 
-### Features Used
-
-* **`Song` Features:**
-  * **Basic Info:** `id`, `title`, `artist`
-  * **Labels:** `genre` and `mood`
-  * **Audio Numbers:** `energy`, `valence` (happiness), `acousticness`, `danceability`, and `tempo_bpm`
-
-* **`UserProfile` Features:**
-  * **Favorites:** `genre` and `mood`
-  * **Target Sound:** `energy` (plus optional `valence` and `acousticness`)
-
-### Algorithm Recipe (Scoring & Ranking)
-
-1. **Genre Match:** Adds points if the song's `genre` matches the user's favorite genre (`+2.0` initially, later tested at `+1.0`).
-2. **Mood Match:** Adds `+1.0` point if the song's `mood` matches the user's favorite mood.
-3. **Sound Similarity:** Adds points based on how close `energy` is to the user's target using `1 - abs(target - song_value)` (later doubled to `2.0x` weight).
-4. **Ranking:** Sorts all songs from highest score to lowest score and recommends the **Top 5** matches.
+In this upgraded system, I integrated a **Music Knowledge & Mood RAG pipeline** so the engine can understand natural language requests (such as *"reading in a quiet library on a rainy afternoon"*), retrieve descriptive song context, and generate grounded, transparent explanations with built-in safety guardrails and audit logging.
 
 ---
 
-## Getting Started
+## 🏗️ Architecture Overview
 
-### Setup
+The system architecture is documented in **`diagrams/architecture.mmd`** and follows a modular pipeline:
 
-1. Create a virtual environment (optional but recommended):
+1. **Inputs & Data Sources:** Accepts a user's natural language query alongside optional audio preferences, drawing from `data/songs.csv` (audio metrics) and `data/song_notes.json` (descriptive song context).
+2. **RAG Retrieval & Guardrails (`src/rag_retriever.py`):** Tokenizes the user prompt, removes stop words, and calculates keyword overlap against the music knowledge base. If a query is empty or completely off-topic, a **relevance guardrail** blocks the request safely instead of forcing bad matches.
+3. **Audit Logging (`logs/rag_audit.log`):** Records every query, timestamp, guardrail status (`SUCCESS` vs. `BLOCKED`), and top retrieval scores for transparency and debugging.
+4. **Hybrid Scoring & Ranking (`src/recommender.py`):** Combines the RAG text relevance score (up to `+3.0` points) with numerical audio feature closeness to rank the top `k` tracks and attach the retrieved song notes to the explanation.
+5. **Verification:** Automated `pytest` suites and manual log audits validate scoring accuracy and guardrail behavior.
 
+---
+
+## ⚙️ Setup Instructions
+
+Follow these steps to run the project locally:
+
+1. **Clone the repository:**
    ```bash
-   python -m venv .venv
-   source .venv/bin/activate      # Mac or Linux
-   .venv\Scripts\activate         # Windows
+   git clone https://github.com
+   cd applied-ai-system-project
    ```
 
-2. Install dependencies:
+2. **Create and activate a virtual environment:**
+   ```bash
+   # Windows (PowerShell)
+   python -m venv .venv
+   .venv\Scripts\activate
 
+   # macOS / Linux
+   python3 -m venv .venv
+   source .venv/bin/activate
+   ```
+
+3. **Install dependencies:**
    ```bash
    pip install -r requirements.txt
    ```
 
-3. Run the app:
-
+4. **Run the CLI simulation:**
    ```bash
    python -m src.main
    ```
 
-### Running Tests
-
-Run the starter tests with:
-
-```bash
-pytest
-```
+5. **Run the automated test suite:**
+   ```bash
+   pytest
+   ```
 
 ---
 
-## Sample Recommendation Output
+## 💬 Sample Interactions
 
+### Example 1: Hybrid RAG + Audio Query (Rainy Study)
+**Input:**
+```python
+{"query": "reading books in a quiet library on a rainy afternoon", "genre": "lofi", "energy": 0.35}
+```
+**Output:**
 ```text
-============================================================
-PROFILE: 1. High-Energy Pop
-Preferences: {'genre': 'pop', 'mood': 'happy', 'energy': 0.85}
-============================================================
-1. Sunrise City by Neon Echo (Score: 3.97)
-   Reasons: genre match: pop (+2.0), mood match: happy (+1.0), energy closeness (+0.97)
-2. Gym Hero by Max Pulse (Score: 2.92)
-   Reasons: genre match: pop (+2.0), energy closeness (+0.92)
-3. Rooftop Lights by Indigo Parade (Score: 1.91)
-   Reasons: mood match: happy (+1.0), energy closeness (+0.91)
-4. City Hustle by Metro Flow (Score: 1.00)
-   Reasons: energy closeness (+1.00)
-5. Neon Horizon by Pulsewave (Score: 0.96)
-   Reasons: energy closeness (+0.96)
+1. Library Rain by Paper Lanterns (Score: 5.50)
+   Grounded Reasoning: genre match: lofi (+2.0) | energy closeness (+1.00) | RAG context match (+2.50) -> "Gentle acoustic lofi with soft rain ambiance, ideal for reading books in a quiet library, studying on a rainy afternoon, or journaling."
+```
 
-============================================================
-PROFILE: 5. Edge Case - Unknown Genre
-Preferences: {'genre': 'opera', 'mood': 'peaceful', 'energy': 0.2}
-============================================================
-1. Moonlight Sonata by Clara Keys (Score: 1.95)
-   Reasons: mood match: peaceful (+1.0), energy closeness (+0.95)
-2. Spacewalk Thoughts by Orbit Bloom (Score: 0.92)
-   Reasons: energy closeness (+0.92)
-3. Pine Trail by Willow Creek (Score: 0.88)
-   Reasons: energy closeness (+0.88)
-4. Library Rain by Paper Lanterns (Score: 0.85)
-   Reasons: energy closeness (+0.85)
-5. Coffee Shop Stories by Slow Stereo (Score: 0.83)
-   Reasons: energy closeness (+0.83)
+### Example 2: Pure Natural Language Query (Midnight Drive)
+**Input:**
+```python
+{"query": "driving down empty highways at midnight under streetlights"}
+```
+**Output:**
+```text
+1. Night Drive Loop by Neon Echo (Score: 3.00)
+   Grounded Reasoning: RAG context match (+3.00) -> "Retro 1980s neon synthwave with pulsing basslines made for driving down empty highways at midnight under city streetlights."
+```
+
+### Example 3: Off-Topic Guardrail Trigger
+**Input:**
+```python
+{"query": "how do I bake a chocolate cake from scratch"}
+```
+**Output:**
+```text
+🛡️ GUARDRAIL TRIGGERED: Query is unrelated to music or matched no song context.
+   (Logged safely to logs/rag_audit.log)
 ```
 
 ---
 
-## Experiments You Tried
+## 🧠 Design Decisions & Trade-offs
 
-* **Weight Shift (Halving Genre, Doubling Energy):** When `genre` was worth `+2.0` points, the intense workout track *Gym Hero* (`pop`, `intense`) ranked #2 for a **Happy Pop** listener even though its mood did not match. When I cut the `genre` bonus to `+1.0` and doubled the `energy` weight, the recommendations became much better at matching the right vibe across different genres.
-* **Diverse & Adversarial User Profiles:** I tested standard listeners (**High-Energy Pop**, **Chill Lofi Study**, **Deep Intense Rock**) alongside edge cases like an **Unknown Genre** (`opera`). Even when `opera` was missing from the catalog, the system safely fell back on mood and low energy to recommend *Moonlight Sonata* (`classical`, `peaceful`).
-
----
-
-## Limitations and Risks
-
-* **Tiny & Uneven Catalog:** With only 18 songs in `songs.csv`, genres with multiple tracks (like `lofi` and `pop`) fill out top-5 playlists easily, while single-song genres (like `rock` or `classical`) force the system to pad results with unrelated styles.
-* **Genre Filter Bubble:** Giving too much weight to exact genre labels can hide great songs from neighboring genres that fit the listener's mood better.
-* **Missing Context:** The system does not consider lyrics, language, tempo, or whether the user has already heard a song.
+* **Pure-Python Keyword Retriever vs. External Vector Database:** I built a lightweight, stop-word-filtered keyword overlap retriever in pure Python rather than relying on paid LLM APIs or heavy vector databases. **Trade-off:** While exact keyword matching is less flexible with synonyms than dense neural embeddings, it makes the project 100% reproducible offline with zero API keys, instant execution, and completely transparent scoring.
+* **Hybrid Scoring Balance:** RAG relevance is weighted up to `+3.0` points so natural language context strongly influences rankings while still respecting explicit audio constraints like `genre` (`+2.0`) and `energy` (`+1.0`).
+* **Fail-Safe Guardrails:** Pure natural language queries with zero knowledge-base matches return an empty list rather than falling back to random songs, preventing misleading recommendations.
 
 ---
 
-## Reflection
+## 🧪 Testing Summary
 
-Read and complete `model_card.md`:
+* **What Worked:** The hybrid scorer cleanly blends text retrieval with numerical audio closeness, and the off-topic guardrail reliably catches non-music queries while writing clean audit trails to `logs/rag_audit.log`.
+* **What Needed Adjustment:** Early versions of the retriever matched common filler words (like *"songs"* or *"music"*), causing unrelated queries to bypass the guardrail. Adding a domain-specific stop-word filter resolved this false-positive issue.
+* **What I Learned:** Building deterministic guardrails and structured logs around retrieval logic makes AI behavior far easier to inspect, test, and trust.
 
-[**Model Card**](model_card.md)
+---
 
-* **Biggest Learning Moment:** My biggest learning moment was seeing how much a single scoring weight can change the final playlist. When genre was worth twice as much as mood, the system pushed intense workout songs into a "Happy Pop" playlist just because the genre label matched.
-* **Working with AI Tools:** Using AI helped me quickly write the CSV loader, test edge cases, and shift my scoring weights. However, I still had to double-check the math and terminal outputs myself, such as making sure the sorting rule ranked by numeric score and verifying that my weight changes kept the total score balanced.
-* **What Surprised Me:** I was surprised by how smart a simple math formula can "feel" to a listener. Even with just 18 songs and basic subtraction, the recommender still picked fitting classical music when a user asked for `opera`, a genre not in the catalog.
-* **What I Would Try Next:** If I extended this project, I would add a "skip" or "already heard" filter so users never get repeated songs, and I would include `tempo_bpm` and `danceability` in the default score.
+## 💡 Reflection
+
+Building this system taught me that effective AI engineering is less about complex models and more about clean data flow, clear boundaries, and verifiability. Separating the retrieval engine from the recommendation scorer made it straightforward to trace why any song was ranked first and ensured the system failed gracefully on unexpected inputs.
+
+*(Note: For responsible-AI reflection, AI collaboration notes, and system limitations, see [`model_card.md`](model_card.md).)*
