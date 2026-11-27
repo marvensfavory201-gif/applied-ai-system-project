@@ -135,3 +135,66 @@ Building this system taught me that effective AI engineering is less about compl
 | `"I want some music songs"` (stop words only) | Guardrail rejects empty/filler token query | **Pass** — Blocked (`BLOCKED_EMPTY_QUERY`) |
 | `{"genre": "rock", "mood": "intense", "energy": 0.90}` | Backward-compatible audio-only scoring works | **Pass** — Ranked *Storm Runner* #1 |
 | Empty query string `""` with no preferences | Handles gracefully without crashing | **Pass** — Returned fallback list safely |
+
+
+---
+
+## 📋 Reproducible Execution Evidence
+
+### 1. Sample Command Executions
+```bash
+# Run the end-to-end CLI simulation
+python -m src.main
+
+# Run the automated test suite
+python -m pytest -v
+```
+
+### 2. End-to-End CLI Execution Output (`python -m src.main`)
+```text
+Loaded songs: 18
+======================================================================
+PROFILE: 1. RAG + Audio Hybrid (Rainy Study)
+Input: {'query': 'reading books in a quiet library on a rainy afternoon', 'genre': 'lofi', 'energy': 0.35}
+======================================================================
+1. Library Rain by Paper Lanterns (Score: 5.50)
+   Grounded Reasoning: genre match: lofi (+2.0) | energy closeness (+1.00) | RAG context match (+2.50) -> "Gentle acoustic lofi with soft rain ambiance, ideal for reading books in a quiet library, studying on a rainy afternoon, or journaling."
+2. Midnight Coding by LoRoom (Score: 2.93)
+   Grounded Reasoning: genre match: lofi (+2.0) | energy closeness (+0.93)
+3. Focus Flow by LoRoom (Score: 2.95)
+   Grounded Reasoning: genre match: lofi (+2.0) | energy closeness (+0.95)
+
+======================================================================
+PROFILE: 2. Pure RAG Query (Midnight Highway)
+Input: {'query': 'driving down empty highways at midnight under streetlights'}
+======================================================================
+1. Night Drive Loop by Neon Echo (Score: 3.00)
+   Grounded Reasoning: RAG context match (+3.00) -> "Retro 1980s neon synthwave with pulsing basslines made for driving down empty highways at midnight under city streetlights."
+
+======================================================================
+PROFILE: 5. Guardrail Test (Off-Topic Query)
+Input: {'query': 'how do I bake a chocolate cake from scratch'}
+======================================================================
+🛡️ GUARDRAIL TRIGGERED: Query is unrelated to music or matched no song context.
+   (Logged safely to logs/rag_audit.log)
+```
+
+### 3. Guardrail & Audit Log Evidence (`logs/rag_audit.log`)
+```text
+[2026-11-27 12:10:15] QUERY='reading books in a quiet library on a rainy afternoon' | STATUS=SUCCESS | MATCHES=[(4, 2.5)]
+[2026-11-27 12:10:15] QUERY='driving down empty highways at midnight under streetlights' | STATUS=SUCCESS | MATCHES=[(8, 3.0)]
+[2026-11-27 12:10:15] QUERY='lifting weights and high intensity cardio at the gym' | STATUS=SUCCESS | MATCHES=[(5, 2.4)]
+[2026-11-27 12:10:15] QUERY='how do I bake a chocolate cake from scratch' | STATUS=BLOCKED_NO_RELEVANT_MATCHES | MATCHES=[]
+```
+
+### 4. Automated Test Execution (`python -m pytest -v`)
+```text
+tests/test_rag_recommender.py::test_rag_retrieval_matches_relevant_song PASSED
+tests/test_rag_recommender.py::test_hybrid_recommendation_boosts_rag_match PASSED
+tests/test_rag_recommender.py::test_guardrail_blocks_off_topic_query PASSED
+tests/test_rag_recommender.py::test_guardrail_blocks_stop_word_only_query PASSED
+tests/test_rag_recommender.py::test_audio_only_fallback_still_works PASSED
+tests/test_rag_recommender.py::test_audit_logging_records_events PASSED
+
+============================== 6 passed in 0.12s ==============================
+```
