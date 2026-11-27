@@ -1,0 +1,27 @@
+flowchart TD
+    %% Inputs & Data Sources
+    User([User / CLI Input<br/>Query + Audio Preferences]) --> Engine[Recommender Engine<br/>src/recommender.py]
+    CSV[(songs.csv<br/>Audio Features)] --> Engine
+    Notes[(song_notes.json<br/>Music Knowledge Base)] --> Retriever
+
+    %% RAG Retrieval & Guardrails
+    Engine -->|Natural Language Query| Retriever[MusicRAGRetriever<br/>src/rag_retriever.py]
+    Retriever -->|Tokenize & Score| Guardrail{Relevance<br/>Guardrail}
+    
+    %% Audit Logging
+    Guardrail -->|Log Status & Scores| AuditLog[(logs/rag_audit.log)]
+    
+    %% Processing Paths
+    Guardrail -->|0 Matches / Off-Topic| Refusal([Safe Refusal Output])
+    Guardrail -->|Valid Context + Score| Scorer[Hybrid Scorer<br/>Audio + RAG Context]
+    Scorer --> Ranker[Top-K Ranker &<br/>Grounded Explainer]
+    
+    %% Outputs
+    Ranker --> Output([Final Ranked Playlist &<br/>Grounded Explanations])
+
+    %% Human & Automated Testing Loop
+    subgraph Verification [Human & Automated Testing]
+        Pytest[Pytest Suite<br/>tests/] -.->|Verifies Scoring & Guardrails| Engine
+        Human([Human / Developer]) -.->|Audits Logs & Model Card| AuditLog
+        Human -.->|Reviews Explanations| Output
+    end
