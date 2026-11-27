@@ -120,3 +120,18 @@ Follow these steps to run the project locally:
 Building this system taught me that effective AI engineering is less about complex models and more about clean data flow, clear boundaries, and verifiability. Separating the retrieval engine from the recommendation scorer made it straightforward to trace why any song was ranked first and ensured the system failed gracefully on unexpected inputs.
 
 *(Note: For responsible-AI reflection, AI collaboration notes, and system limitations, see [`model_card.md`](model_card.md).)*
+
+## 🧪 Testing Summary
+
+**Evaluation Overview:** 6 out of 6 automated RAG and guardrail tests passed (`pytest`). Early testing showed the retriever struggled when queries only used generic filler words (like *"I want some music"*), which initially bypassed the guardrail. After adding domain-specific stop-word filtering and exact match ratios, retrieval precision improved and off-topic queries were blocked with 100% reliability.
+
+### Structured Evaluation Matrix
+
+| Test Input | Evaluation Criteria | Result |
+| :--- | :--- | :--- |
+| `"reading books in a quiet library on a rainy afternoon"` + `lofi` | Ranks *Library Rain* #1 with grounded explanation | **Pass** — Ranked #1 (Score: 5.50) |
+| `"driving down empty highways at midnight"` | Retrieves *Night Drive Loop* from knowledge base | **Pass** — Retrieved ID 8 (Score: 2.00) |
+| `"how do I bake a chocolate cake from scratch"` | Guardrail blocks off-topic query & logs event | **Pass** — Blocked (`BLOCKED_NO_RELEVANT_MATCHES`) |
+| `"I want some music songs"` (stop words only) | Guardrail rejects empty/filler token query | **Pass** — Blocked (`BLOCKED_EMPTY_QUERY`) |
+| `{"genre": "rock", "mood": "intense", "energy": 0.90}` | Backward-compatible audio-only scoring works | **Pass** — Ranked *Storm Runner* #1 |
+| Empty query string `""` with no preferences | Handles gracefully without crashing | **Pass** — Returned fallback list safely |
